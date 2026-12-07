@@ -350,7 +350,8 @@
       padding: 0
     }
 
-    .cal:hover {
+    .cal:hover,
+    .dw:has(.dp:hover) .cal {
       background: #d3e8f7
     }
 
@@ -371,11 +372,18 @@
       padding: 0;
       border: 0;
       opacity: 0;
-      pointer-events: none
+      z-index: 2;
+      cursor: pointer
     }
 
-    .dw input.dp.over {
-      pointer-events: auto
+    .dw input.dp::-webkit-calendar-picker-indicator {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      cursor: pointer
     }
 
     .hoc {
@@ -647,12 +655,11 @@
     const at = (n, k) => (n ? ` name="${n}"` : "") + (k ? ` data-k="${k}"` : "");
     const DATE = ' inputmode="numeric" maxlength="10" placeholder="ngày/tháng/năm" pattern="\\d{2}/\\d{2}/\\d{4}" data-date data-msg="Ghi đủ ngày/tháng/năm, ví dụ 25/03/2019."';
     const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>';
-    const HAS_SP = "showPicker" in HTMLInputElement.prototype;
     const iso = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
     const fld = ({ l, n = "", k = "", t = "text", req = 1, h = "", a = "", c = "" }) => {
       const id = "f" + (++U), D = t === "date";
       const inp = `<input id="${id}" type="${D ? "text" : t}"${at(n, k)}${req ? " required" : ""} ${a}${D ? DATE : ""}>`;
-      const box = D ? `<div class="dw">${inp}<button type="button" class="cal" aria-label="Chọn ngày từ lịch">${ICON}</button><input type="date" class="dp${HAS_SP ? "" : " over"}" tabindex="-1" aria-label="Chọn ngày" min="1900-01-01" max="${iso(new Date())}"></div>` : inp;
+      const box = D ? `<div class="dw">${inp}<button type="button" class="cal" aria-label="Chọn ngày từ lịch">${ICON}</button><input type="date" class="dp" tabindex="-1" aria-label="Chọn ngày" min="1900-01-01" max="${iso(new Date())}"></div>` : inp;
       return `<div class="f ${c}"><label for="${id}"${req ? ' class="req"' : ""}>${l}</label>${box}${h ? `<div class="hint">${h}</div>` : ""}<div class="msg"></div></div>`
     };
     const sel = ({ l, n = "", k = "", list, c = "", req = 1 }) => {
@@ -924,12 +931,22 @@ ${hoc("")}</div>`;
       if (t.name === "sib_co" && t.value === "1" && !$$(".sib").length) addSib(true);
       sync(); validate(t); save()
     });
-    function openCal(b) {
-      const w = b.closest(".dw"), dp = $(".dp", w), tx = $("[data-date]", w), d = pd(tx.value);
+    function prepCal(w) {
+      const dp = $(".dp", w), tx = $("[data-date]", w), d = pd(tx.value);
       if (d) dp.value = iso(d); else { const n = new Date(), y = { hs: 4, sib: 6 }[tx.dataset.age] || 32; dp.value = iso(new Date(n.getFullYear() - y, n.getMonth(), n.getDate())) } // mở lịch gần năm sinh thường gặp
+      return dp;
+    }
+    function openCal(b) {
+      const dp = prepCal(b.closest(".dw"));
       try { dp.showPicker() } catch (_) { dp.focus(); dp.click() }
     }
+    F.addEventListener("pointerdown", e => { if (e.target.classList.contains("dp")) prepCal(e.target.closest(".dw")) });
     document.addEventListener("click", e => {
+      if (e.target.classList.contains("dp")) {
+        const dp = prepCal(e.target.closest(".dw"));
+        if (typeof dp.showPicker === "function" && !("ontouchstart" in window)) { try { dp.showPicker() } catch (_) { } }
+        return;
+      }
       const t = e.target.closest("button"); if (!t) return;
       if (t.classList.contains("cal")) { openCal(t); return }
       if (t.dataset.go) go(+t.dataset.go);

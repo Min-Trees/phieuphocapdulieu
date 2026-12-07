@@ -622,11 +622,11 @@
   <script>
     /* ====== CẤU HÌNH: chỉnh ở đây ====== */
     const CONFIG = {
-      ENDPOINT: "https://script.google.com/macros/s/AKfycbzPIunKWQvbtOqWWKxwLpeBdbyf2qe8mx_MJyo2PVDGGxed65j0lbLKMS8PxCNEKETK/exec", // URL Web App của Apps Script (đuôi /exec). Để trống = tải file JSON để thử.
+      ENDPOINT: "https://lpcrm.lp-intranet.id.vn/api/public/student-csdl", // API EduCRM (nhận POST nộp phiếu và GET ?action=diaban). Để trống = tải file JSON để thử.
       ADDR_API: "https://provinces.open-api.vn/api/v2", // API tỉnh/phường-xã sau sáp nhập. Để "" nếu không dùng.
       TINH: "",                // Tỉnh/TP chọn sẵn cho địa chỉ cư trú, ví dụ "Thành phố Hồ Chí Minh". Để trống nếu muốn phụ huynh tự chọn.
       LOP: [["TINY", "NHÀ TRẺ 1"], ["TINY 1", "NHÀ TRẺ 1"], ["TINY 2", "NHÀ TRẺ 2"], ["TINY HS", "NHÀ TRẺ 2"], ["L1HS", "MẦM 1"], ["L1A", "MẦM 2"], ["L2HS", "CHỒI 1"], ["L2A", "CHỒI 2"], ["L3HS", "LÁ 1"], ["L3A", "LÁ 2"]],                 // Danh sách lớp: [["Lớp Mầm","Mẫu giáo bé"],["Lớp Chồi","Mẫu giáo nhỡ"]] = [tên thực tế, tên sổ sách]. Để [] thì phụ huynh tự gõ 2 tên.
-      DIA_BAN: {}              // Phường/xã -> danh sách khu phố/ấp. Có thể để {} và nhập trong Google Sheet (tab DiaBan), form tự tải về.
+      DIA_BAN: {}              // Phường/xã -> danh sách khu phố/ấp. Có thể để {} và cấu hình từ API (?action=diaban), form tự tải về.
     };
     /* =================================== */
 
@@ -831,7 +831,8 @@ ${hoc("")}</div>`;
       if (!CONFIG.ENDPOINT) return;
       try {
         const j = await (await fetch(CONFIG.ENDPOINT + "?action=diaban")).json();
-        if (j.ok && j.data && Object.keys(j.data).length) { CONFIG.DIA_BAN = j.data; combos() }
+        const db = j && (j.diaban || j.data);
+        if (j && j.ok && db && Object.keys(db).length) { CONFIG.DIA_BAN = db; combos() }
       } catch (_) { }
     }
 
@@ -1001,12 +1002,11 @@ ${hoc("")}</div>`;
       d.gui_luc = new Date().toISOString(); return d
     }
     async function guiPhieu(d) {
-      const body = JSON.stringify(d); let r;
-      try { r = await fetch(CONFIG.ENDPOINT, { method: "POST", body }) }
-      catch (_) { await fetch(CONFIG.ENDPOINT, { method: "POST", mode: "no-cors", body }); return }
-      let j = null; try { j = await r.json() } catch (_) { }
-      if (!j) throw new Error("Máy chủ không trả kết quả hợp lệ (kiểm tra quyền Anyone và đã Deploy bản mới)");
-      if (j.ok === false) throw new Error(j.error || "Lỗi không rõ")
+      const r = await fetch(CONFIG.ENDPOINT, { method: "POST", body: JSON.stringify(d) });
+      const j = await r.json().catch(() => null);
+      if (!r.ok || !j || j.ok === false) {
+        throw new Error((j && j.error) || `Lỗi máy chủ (HTTP ${r.status})`)
+      }
     }
     F.addEventListener("submit", async e => {
       e.preventDefault();
